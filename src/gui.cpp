@@ -9,6 +9,7 @@ GuiManager::GuiManager() {
 
   robot_info_sub_ = nh.subscribe<robotinfo_msgs::RobotInfo10Fields>(
       robot_info_topic, 2, &GuiManager::robotInfoCallback, this);
+  twist_pub_ = nh.advertise<geometry_msgs::Twist>(twist_topic_name, 10);
 }
 
 GuiManager::~GuiManager() {
@@ -22,15 +23,18 @@ void GuiManager::robotInfoCallback(
   ROS_DEBUG("Info Msg Received: %s", msg->data_field_01.c_str());
 }
 
-void GuiManager::renderRobotInfo(cv::Mat &frame) {
-
+int GuiManager::renderRobotInfo(cv::Mat &frame, int x, int y, int width) {
+  int padding = 10;
+  int w = width - 2 * padding;
   int single_h = 20;
-  int empty_h = 25;
+  int empty_h = 21;
+
+  cv::Point pos(x + padding, y + padding);
 
   //! info_msg_  is same as info_msg_ == nullptr
   if (!info_msg_ || info_msg_->data_field_01.empty()) {
-    cvui::window(frame, 20, 20, 260, empty_h, "Info:");
-    return;
+    cvui::window(frame, pos.x, pos.y, w, empty_h, "Info:");
+    return pos.y + empty_h;
   }
 
   const std::string *fields[10] = {
@@ -42,17 +46,61 @@ void GuiManager::renderRobotInfo(cv::Mat &frame) {
 
   int total_rows = 0;
   for (int i = 0; i < 10; i++) {
-    if (fields[i]->empty()) {
-      break;
+    if (!fields[i]->empty()) {
+      total_rows++;
     }
-    total_rows++;
   }
 
-  cvui::window(frame, 20, 20, 260, empty_h + total_rows * single_h, "Info:");
+  cvui::window(frame, pos.x, pos.y, w, empty_h + total_rows * single_h,
+               "Info:");
 
-  for (int i = 0; i < total_rows; i++) {
-    cvui::text(frame, 25, empty_h + (i + 1) * single_h, *fields[i], 0.4);
+  pos.y += 5;
+  for (int i = 0; i < 10; i++) {
+    if (!fields[i]->empty()) {
+      pos.y += single_h;
+      cvui::text(frame, pos.x + 5, pos.y, *fields[i], 0.4);
+    }
   }
+
+  return pos.y + single_h;
+}
+
+void GuiManager::renderTeleoperationButtons(cv::Mat &frame, int x, int y,
+                                            int width, int height) {
+  int padding = 5;
+  int w = (width - padding) / 3, h = (height - padding) / 3;
+
+  cv::Point pos(x + padding, y + padding);
+
+  if (cvui::button(frame, pos.x + w, pos.y, w - padding, h - padding,
+                   " Forward ")) {
+    twist_msg.linear.x = twist_msg.linear.x + linear_velocity_step;
+  }
+  pos.y += h;
+
+  if (cvui::button(frame, pos.x, pos.y, w - padding, h - padding,
+                   "   Left  ")) {
+    twist_msg.angular.z = twist_msg.angular.z + angular_velocity_step;
+  }
+
+  if (cvui::button(frame, pos.x + w, pos.y, w - padding, h - padding,
+                   "   Stop  ")) {
+    twist_msg.linear.x = 0.0;
+    twist_msg.angular.z = 0.0;
+  }
+
+  if (cvui::button(frame, pos.x + w * 2, pos.y, w - padding, h - padding,
+                   "   Right  ")) {
+    twist_msg.angular.z = twist_msg.angular.z - angular_velocity_step;
+  }
+  pos.y += h;
+
+  if (cvui::button(frame, pos.x + w, pos.y, w - padding, h - padding,
+                   "   Backward  ")) {
+    twist_msg.linear.x = twist_msg.linear.x - linear_velocity_step;
+  }
+
+  twist_pub_.publish(twist_msg);
 }
 
 void GuiManager::run() {
@@ -65,7 +113,8 @@ void GuiManager::run() {
     // Fill the frame with a nice color
     frame = cv::Scalar(49, 52, 49);
 
-    renderRobotInfo(frame);
+    int posy = renderRobotInfo(frame, 0, 0, 300);
+    renderTeleoperationButtons(frame, 0, posy, 300, 150);
 
     // Update cvui internal stuff
     cvui::update();

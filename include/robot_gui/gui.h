@@ -3,7 +3,7 @@
 #define CVUI_IMPLEMENTATION
 #include "robot_gui/cvui.h"
 #include "robotinfo_msgs/RobotInfo10Fields.h"
-#include "std_msgs/Float64.h"
+#include <geometry_msgs/Twist.h>
 #include <memory>
 #include <opencv2/opencv.hpp>
 #include <ros/ros.h>
@@ -22,5 +22,13 @@ private:
   void robotInfoCallback(const robotinfo_msgs::RobotInfo10FieldsConstPtr &msg);
   const std::string WINDOW_NAME = "Robot GUI";
 
-  void renderRobotInfo(cv::Mat &frame);
+  ros::Publisher twist_pub_;
+  geometry_msgs::Twist twist_msg;
+  const std::string twist_topic_name = "/cmd_vel";
+  const float linear_velocity_step = 0.1;
+  const float angular_velocity_step = 0.1;
+
+  int renderRobotInfo(cv::Mat &frame, int x, int y, int width);
+  void renderTeleoperationButtons(cv::Mat &frame, int x, int y, int width,
+                                  int height);
 };
