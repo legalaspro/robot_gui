@@ -31,4 +31,6 @@ private:
   int renderRobotInfo(cv::Mat &frame, int x, int y, int width);
   void renderTeleoperationButtons(cv::Mat &frame, int x, int y, int width,
                                   int height);
+  void renderCurrentVelocities(cv::Mat &frame, int x, int y, int width,
+                               int height);
 };

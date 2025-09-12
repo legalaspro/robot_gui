@@ -103,6 +103,27 @@ void GuiManager::renderTeleoperationButtons(cv::Mat &frame, int x, int y,
   twist_pub_.publish(twist_msg);
 }
 
+void GuiManager::renderCurrentVelocities(cv::Mat &frame, int x, int y,
+                                         int width, int height) {
+  int padding = 5;
+  int w = (width - padding) / 2, h = height - padding;
+
+  cv::Point pos(x + padding, y + padding);
+
+  cvui::window(frame, pos.x, pos.y, w - padding, h - padding,
+               "Linear velocity:");
+  // Show the current velocity inside the window
+  cvui::printf(frame, pos.x + w / 3, pos.y + 25, 0.4, 0xff0000, "%.02f m/sec",
+               twist_msg.linear.x);
+  pos.x += w;
+
+  cvui::window(frame, pos.x, pos.y, w - padding, h - padding,
+               "Angular velocity:");
+  // Show the current velocity inside the window
+  cvui::printf(frame, pos.x + w / 3, pos.y + 25, 0.4, 0xff0000, "%.02f rad/sec",
+               twist_msg.angular.z);
+}
+
 void GuiManager::run() {
   cv::Mat frame = cv::Mat(600, 300, CV_8UC3);
 
@@ -115,6 +136,7 @@ void GuiManager::run() {
 
     int posy = renderRobotInfo(frame, 0, 0, 300);
     renderTeleoperationButtons(frame, 0, posy, 300, 150);
+    renderCurrentVelocities(frame, 0, posy + 150, 300, 50);
 
     // Update cvui internal stuff
     cvui::update();
