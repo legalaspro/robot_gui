@@ -1,4 +1,5 @@
 #include "robot_gui/gui.h"
+#include "nav_msgs/Odometry.h"
 #include "robotinfo_msgs/RobotInfo10Fields.h"
 #include "ros/node_handle.h"
 #include <cstddef>
@@ -9,7 +10,11 @@ GuiManager::GuiManager() {
 
   robot_info_sub_ = nh.subscribe<robotinfo_msgs::RobotInfo10Fields>(
       robot_info_topic, 2, &GuiManager::robotInfoCallback, this);
+
   twist_pub_ = nh.advertise<geometry_msgs::Twist>(twist_topic_name, 10);
+
+  odom_sub_ = nh.subscribe<nav_msgs::Odometry>(
+      odom_topic_name, 2, &GuiManager::robotOdomCallback, this);
 }
 
 GuiManager::~GuiManager() {
@@ -21,6 +26,12 @@ void GuiManager::robotInfoCallback(
     const robotinfo_msgs::RobotInfo10FieldsConstPtr &msg) {
   info_msg_ = std::make_shared<robotinfo_msgs::RobotInfo10Fields>(*msg);
   ROS_DEBUG("Info Msg Received: %s", msg->data_field_01.c_str());
+}
+
+void GuiManager::robotOdomCallback(const nav_msgs::Odometry::ConstPtr &msg) {
+  odom_msg_ = std::make_shared<nav_msgs::Odometry>(*msg);
+  ROS_DEBUG("Position x,y,z: [%0.2f, %0.2f, %0.2f]", msg->pose.pose.position.x,
+            msg->pose.pose.position.y, msg->pose.pose.position.z);
 }
 
 int GuiManager::renderRobotInfo(cv::Mat &frame, int x, int y, int width) {
@@ -124,6 +135,38 @@ void GuiManager::renderCurrentVelocities(cv::Mat &frame, int x, int y,
                twist_msg.angular.z);
 }
 
+void GuiManager::renderRobotPosition(cv::Mat &frame, int x, int y, int width,
+                                     int height) {
+  int padding = 5, w = (width - padding) / 3, h = height - 15 - padding;
+  cv::Point pos(x + padding, y + 5);
+
+  cvui::text(frame, pos.x, pos.y,
+             "Estimated robot position based off odometry");
+
+  float odom_x, odom_y, odom_z = 0.0;
+  if (odom_msg_) {
+    odom_x = odom_msg_->pose.pose.position.x;
+    odom_y = odom_msg_->pose.pose.position.y;
+    odom_z = odom_msg_->pose.pose.position.z;
+  }
+
+  pos.y += 15;
+
+  cvui::window(frame, pos.x, pos.y, w - padding, h, "X");
+  cvui::printf(frame, odom_x < 0 ? pos.x + 15 : pos.x + 25, pos.y + 60, 0.8,
+               0xffffff, "%0.2f", odom_x);
+  pos.x += w;
+
+  cvui::window(frame, pos.x, pos.y, w - padding, h, "Y");
+  cvui::printf(frame, odom_y < 0 ? pos.x + 15 : pos.x + 25, pos.y + 60, 0.8,
+               0xffffff, "%0.2f", odom_y);
+  pos.x += w;
+
+  cvui::window(frame, pos.x, pos.y, w - padding, h, "Z");
+  cvui::printf(frame, odom_z < 0 ? pos.x + 15 : pos.x + 25, pos.y + 60, 0.8,
+               0xffffff, "%0.2f", odom_z);
+}
+
 void GuiManager::run() {
   cv::Mat frame = cv::Mat(600, 300, CV_8UC3);
 
@@ -136,7 +179,13 @@ void GuiManager::run() {
 
     int posy = renderRobotInfo(frame, 0, 0, 300);
     renderTeleoperationButtons(frame, 0, posy, 300, 150);
-    renderCurrentVelocities(frame, 0, posy + 150, 300, 50);
+    posy += 150;
+    renderCurrentVelocities(frame, 0, posy, 300, 50);
+    posy += 50;
+    renderRobotPosition(frame, 0, posy, 300, 110);
+    // TODO: Add distance travelled sevice - may be even use the
+    // std::future, check it if will work :) May be make popup with error or
+    // something, don't lknow will see.
 
     // Update cvui internal stuff
     cvui::update();

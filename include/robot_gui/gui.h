@@ -5,6 +5,7 @@
 #include "robotinfo_msgs/RobotInfo10Fields.h"
 #include <geometry_msgs/Twist.h>
 #include <memory>
+#include <nav_msgs/Odometry.h>
 #include <opencv2/opencv.hpp>
 #include <ros/ros.h>
 
@@ -28,9 +29,17 @@ private:
   const float linear_velocity_step = 0.1;
   const float angular_velocity_step = 0.1;
 
+  // Odometry
+  ros::Subscriber odom_sub_;
+  std::shared_ptr<nav_msgs::Odometry> odom_msg_;
+  const std::string odom_topic_name = "/odom";
+  void robotOdomCallback(const nav_msgs::Odometry::ConstPtr &msg);
+
+  // Render code
   int renderRobotInfo(cv::Mat &frame, int x, int y, int width);
   void renderTeleoperationButtons(cv::Mat &frame, int x, int y, int width,
                                   int height);
   void renderCurrentVelocities(cv::Mat &frame, int x, int y, int width,
                                int height);
+  void renderRobotPosition(cv::Mat &frame, int x, int y, int width, int height);
 };
